@@ -958,7 +958,7 @@ em { font-style: italic; }
 .contact__list a { font-size: 15.5px; font-weight: 600; color: var(--primary); word-break: break-word; }
 
 /* ==========================================================================
-   FINAL CTA + COMING SOON STORE BUTTONS
+   FINAL CTA + STORE BUTTONS (Google Play live, App Store coming soon)
    ========================================================================== */
 .cta-final { padding: 24px 0 64px; }
 .cta-final__card {
@@ -986,7 +986,8 @@ em { font-style: italic; }
    their own class selectors, silently overriding their type sizes. */
 /* The two real actions in this banner. They lead the store badges below both by
    position and by colour, because these are the things a visitor can actually do
-   today — the badges are informational until the apps are published. */
+   today. Of the badges below, Google Play is a link (the Android app is live, 27 Nov
+   2026); the App Store badge is informational until the iPhone app is published. */
 .cta-final__actions {
   display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
   position: relative; margin-bottom: 18px;
@@ -1017,9 +1018,9 @@ em { font-style: italic; }
 
 /* Final-CTA variant: crisp glass plates — clearly drawn callout buttons that stay
    legible on the green card, but deliberately a step below the solid white action
-   buttons above them. No hover response: these are "coming soon" placeholders
-   (role="img"), not links, and a hover state would signal a click target that
-   does not exist. */
+   buttons above them. The App Store badge has no hover response: it is a "coming
+   soon" placeholder (role="img"), not a link, and a hover state would signal a
+   click target that does not exist. */
 .cta-final__buttons .store-btn {
   background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.45);
   color: #fff; padding: 13px 24px; border-radius: 16px;
@@ -1027,6 +1028,11 @@ em { font-style: italic; }
 .cta-final__buttons .store-btn svg { opacity: .95; }
 .cta-final__buttons .store-btn span { font-size: 15px; }
 .cta-final__buttons .store-btn span em { opacity: .78; }
+/* The Google Play badge is a real link: a pointer, the same lift as the action
+   buttons above, and a visible keyboard focus ring. */
+a.store-btn { cursor: pointer; transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+a.store-btn:hover { transform: translateY(-2px); background: rgba(255,255,255,0.22); border-color: #fff; }
+a.store-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 .soon-tag {
   display: inline-flex; align-items: center; gap: 6px;
@@ -1431,7 +1437,7 @@ em { font-style: italic; }
    sitewide prefers-reduced-motion rule below.
    ========================================================================== */
 
-/* "Launching soon" — both occurrences (hero proof line, app-store tag). */
+/* "Now on Google Play" — both occurrences (hero proof line, app-store tag). */
 .anim-launch { animation: launchPulse 2.4s ease-in-out infinite; }
 @keyframes launchPulse {
   0%, 100% { opacity: 1; }
