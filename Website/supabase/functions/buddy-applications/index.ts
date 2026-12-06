@@ -8,7 +8,8 @@
 // The Production address is fixed below (or APP_SUPABASE_URL), never taken from the request.
 //
 // Actions (POST { action, params }):
-//   list → { rows, sender, whatsapp_configured }       any admin role
+//   list → { rows, sender, whatsapp_configured, emails_today }       any admin role
+//        emails_today: what this project has sent since Resend's day began (00:00 UTC), against the free plan's 100.
 //   send { ids[1..50], subject, body } → { sent, error, skipped }   onboarder, ops_admin, super_admin
 //        {first_name}, {name} and {service} in the subject or body are filled per applicant; one Resend batch.
 //
@@ -85,6 +86,50 @@ const COLUMNS =
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Resend's free plan: 100 emails a day, counted per UTC calendar day (it resets at 00:00 UTC = 05:30 IST).
+const DAILY_LIMIT = 100;
+
+type CountQuery = PromiseLike<{ count: number | null; error: { code?: string } | null }>;
+
+/**
+ * Emails this project has sent today, from its own records (owner 6 Dec 2026: show the count, warn before passing 100).
+ * Each part is null when it could not be read; `complete` says whether the total covers every part.
+ */
+// deno-lint-ignore no-explicit-any
+async function emailsToday(db: any) {
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  const since = start.toISOString();
+  const count = async (q: CountQuery): Promise<number | null> => {
+    const { count, error } = await q;
+    if (error) console.error("email count failed", error.code);
+    return error ? null : count ?? 0;
+  };
+  const head = { count: "exact" as const, head: true };
+  const [onboarding, welcome, buddyNotices, contactNotices, jobNotices] = await Promise.all([
+    // Sent from the admin page (one row per email; refused ones are ok = false).
+    count(db.from("website_buddy_emails").select("id", head).eq("ok", true).gte("created_at", since)),
+    // The welcome email submit-form sends each new Pet Buddy applicant.
+    count(db.from("website_buddy_applications").select("id", head).gte("welcome_email_sent_at", since)),
+    // The notice to HR for every form sent on the website.
+    count(db.from("website_buddy_applications").select("id", head).eq("email_sent", true).gte("created_at", since)),
+    count(db.from("website_contact_messages").select("id", head).eq("email_sent", true).gte("created_at", since)),
+    count(db.from("website_job_applications").select("id", head).eq("email_sent", true).gte("created_at", since)),
+  ]);
+  const noticeParts = [buddyNotices, contactNotices, jobNotices];
+  const notices = noticeParts.every((n) => n === null) ? null : noticeParts.reduce<number>((s, n) => s + (n ?? 0), 0);
+  const parts = [onboarding, welcome, notices];
+  return {
+    since,
+    limit: DAILY_LIMIT,
+    onboarding,
+    welcome,
+    notices,
+    total: parts.reduce<number>((s, n) => s + (n ?? 0), 0),
+    complete: [onboarding, welcome, ...noticeParts].every((n) => n !== null),
+  };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
@@ -124,6 +169,7 @@ Deno.serve(async (req) => {
         rows: data ?? [],
         sender: Deno.env.get("APPLICANT_FROM") ?? APPLICANT_FROM_DEFAULT,
         whatsapp_configured: !!(Deno.env.get("WHATSAPP_ACCESS_TOKEN") && Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")),
+        emails_today: await emailsToday(db),
       },
     }, origin);
   }

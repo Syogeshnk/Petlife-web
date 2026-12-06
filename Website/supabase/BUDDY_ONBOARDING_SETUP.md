@@ -5,8 +5,8 @@ What this adds:
 - **Website:** after the "Join as a Pet Buddy" form is sent, the form is replaced by the Google Play and App Store
   buttons, so the applicant can join straight away. `https://petlifeindia.co/app` is one link for every phone:
   Android goes to Google Play, iPhone and iPad go to the App Store, and a computer sees both buttons.
-- **submit-form:** each new applicant is emailed the app links from hr@petlifeindia.co, and sent a WhatsApp message
-  once the template below is approved and its secrets are set.
+- **submit-form:** each new applicant is emailed the app links from hr@petlifeindia.co. (It can also send a WhatsApp
+  message, but that is switched off: see step 3.)
 - **buddy-applications:** a new function for the admin panel's **Website applications** page. It lists the
   applications and emails the onboarding message to the ones you tick. It only answers callers whose app sign-in
   belongs to an admin with a fresh emailed code. It checks that with the app's Production project on every call.
@@ -32,10 +32,17 @@ npx.cmd supabase functions deploy buddy-applications --no-verify-jwt --use-api -
 `--no-verify-jwt` is needed on both. The website form sends a publishable key, which is not a JWT. The admin page
 sends the app's sign-in, which this project cannot verify, so buddy-applications checks it with the app instead.
 
-Both functions use the `RESEND_API_KEY` that is already set. Resend's free plan allows 100 emails a day in total.
-Each application now uses two of them: the notice to HR and the welcome email.
+Both functions use the `RESEND_API_KEY` that is already set. Resend's free plan allows 100 emails a day in total,
+counted per UTC day (it resets at 5:30 am IST). Each application now uses two of them: the notice to HR and the
+welcome email. The admin page shows how many went out today and warns before a send that would pass 100.
 
-## 3. WhatsApp (optional; nothing is sent until this is done)
+## 3. WhatsApp: OFF for now (owner decision, 6 Dec 2026)
+
+**Skip this step.** Meta charges for every template message, and there are no paid services for now. Without the two
+secrets below, submit-form sends no WhatsApp message and costs nothing. The admin page's per-row **WhatsApp** link
+(free, sent from your own WhatsApp) is the way to message applicants.
+
+The rest of this section is kept for the day automatic messages are wanted.
 
 WhatsApp only lets a business start a conversation with a template Meta has approved. In WhatsApp Manager, create:
 
