@@ -333,7 +333,9 @@
         const key = input.name;
         if (!key) continue;
 
-        if (key === "company") { payload.company = input.value; continue; }
+        // Hidden honeypot. Its name must never look like a real field: Chrome autofilled the old "company"
+        // one and real applications were dropped (owner 6 Dec 2026).
+        if (key === "hp_x7") { payload.hp_x7 = input.value; continue; }
 
         if (input.type === "file") {
           const file = input.files && input.files[0];

@@ -175,8 +175,16 @@ Deno.serve(async (req) => {
     return json({ error: "Send valid JSON." }, 400, origin);
   }
 
-  // Honeypot: real people leave this empty.
-  if (str(body.company, 80)) return json({ ok: true }, 200, origin);
+  // Honeypot: real people leave hp_x7 empty, and no browser autofills a field with that name. It used to be "company",
+  // which Chrome autofills even when the field is hidden, so real applications were thrown away (owner 6 Dec 2026).
+  // A filled "company" now only comes from a page cached before that fix: accept it and note it.
+  // The logs carry the form type alone, never anything the visitor typed.
+  const formType = ["contact", "buddy", "career"].includes(str(body.form, 20)) ? str(body.form, 20) : "other";
+  if (str(body.hp_x7, 80)) {
+    console.warn("honeypot_drop", formType);
+    return json({ ok: true }, 200, origin);
+  }
+  if (str(body.company, 80)) console.warn("honeypot_legacy_company", formType);
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
