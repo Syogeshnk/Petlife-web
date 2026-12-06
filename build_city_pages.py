@@ -920,7 +920,7 @@ def render(city, all_cities):
 {footer(all_cities)}
 
   <script src="/js/config.js?v=20261117"></script>
-  <script src="/js/main.js?v=20261206b"></script>
+  <script src="/js/main.js?v=20261206c"></script>
 </body>
 </html>
 """

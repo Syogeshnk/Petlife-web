@@ -514,4 +514,26 @@
   wireForm(document.getElementById("contactForm"), "contact");
   wireForm(document.getElementById("buddyForm"), "buddy");
   wireForm(document.getElementById("careerForm"), "career");
+
+  /* ---------- "Ask us" helper (owner 6 Dec 2026) ----------
+     A scripted question-and-answer panel: js/help.js draws it, js/help-content.js holds the answers, css/help.css
+     styles it. It is fetched only after the page has finished loading and the browser is idle, so it never slows the
+     page. HELP_VERSION is the cache version of all three files: bump it when help.js or help.css changes (an edit to
+     help-content.js reaches visitors within an hour without one). The app hand-off pages (/app, the shared-profile and
+     forgot-password pages) don't load main.js, so the helper never shows there. */
+  const HELP_VERSION = "20261206";
+  const helpSrc = new URL(
+    "help.js?v=" + HELP_VERSION,
+    (document.currentScript && document.currentScript.src) || new URL("/js/main.js", location.href)
+  ).href;
+  const loadHelp = () => {
+    const s = document.createElement("script");
+    s.src = helpSrc;
+    s.async = true;
+    document.body.appendChild(s);
+  };
+  const loadHelpWhenIdle = () =>
+    "requestIdleCallback" in window ? window.requestIdleCallback(loadHelp, { timeout: 2000 }) : window.setTimeout(loadHelp, 300);
+  if (document.readyState === "complete") loadHelpWhenIdle();
+  else window.addEventListener("load", loadHelpWhenIdle, { once: true });
 })();

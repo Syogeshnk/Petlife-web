@@ -1,0 +1,193 @@
+/* Petlife "Ask us" helper (owner 6 Dec 2026). Loaded by js/help.js after the page has loaded.
+   Every rule is scoped to the helper's own .plh-* classes; nothing here changes the rest of the site.
+   Colours and fonts come from the site's tokens in styles.css (:root). */
+
+.plh [hidden] { display: none !important; }
+
+.plh {
+  font-family: var(--font-body, "Figtree", -apple-system, "Segoe UI", Roboto, sans-serif);
+  color: var(--text-primary, #2F343A);
+  line-height: 1.5;
+}
+
+.plh-icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.plh-sr {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ---------- The button, bottom-right ---------- */
+.plh-launcher {
+  position: fixed; z-index: 90;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 48px; padding: 0 20px 0 16px;
+  border: 0; border-radius: 50px;
+  background: var(--btn-gradient, linear-gradient(135deg, #2D6B43 0%, #185632 100%));
+  color: #fff;
+  font: 600 15px/1 var(--font-body, sans-serif);
+  box-shadow: var(--shadow-lift, 0 10px 28px rgba(47,52,58,0.10)), 0 2px 6px rgba(24,86,50,0.18);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease, visibility 0s linear 0s;
+}
+.plh-launcher:hover { transform: translateY(-2px); box-shadow: var(--shadow-deep, 0 24px 56px rgba(47,52,58,0.14)), 0 2px 6px rgba(24,86,50,0.18); }
+.plh-launcher:focus-visible { outline: 3px solid var(--primary, #1F6B3C); outline-offset: 3px; }
+.plh-launcher__icon { display: inline-flex; }
+/* Out of the way of a form (its Send button on screen, or a field being typed in) and of the phone menu. */
+.plh-launcher.is-tucked {
+  opacity: 0; transform: translateY(12px); visibility: hidden; pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+}
+
+/* ---------- The panel: a card on larger screens ---------- */
+.plh-backdrop { display: none; }
+
+.plh-panel {
+  position: fixed; z-index: 110;
+  right: 24px; bottom: 84px;
+  width: 380px; max-width: calc(100vw - 32px);
+  height: min(560px, calc(100vh - 120px));
+  display: flex; flex-direction: column;
+  background: var(--bg-white, #fff);
+  border: 1px solid var(--border-color, #E3E6E3);
+  border-radius: 20px;
+  box-shadow: var(--shadow-deep, 0 24px 56px rgba(47,52,58,0.14));
+  overflow: hidden;
+  animation: plh-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes plh-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+@media (min-width: 601px) {
+  .plh-launcher { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .plh-panel { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- …and a bottom sheet on phones ---------- */
+@media (max-width: 600px) {
+  .plh-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 105;
+    background: rgba(24, 40, 30, 0.38);
+    animation: plh-fade 0.2s ease;
+  }
+  .plh-panel {
+    left: 0; right: 0; bottom: 0;
+    width: auto; max-width: none;
+    height: 85vh; height: 85dvh; max-height: 680px;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation-name: plh-up;
+  }
+}
+@keyframes plh-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@keyframes plh-fade { from { opacity: 0; } to { opacity: 1; } }
+/* The page behind the sheet stays put while the sheet is open (phones only). */
+html.plh-lock, html.plh-lock body { overflow: hidden; }
+
+/* ---------- Header and search ---------- */
+.plh-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 12px 10px 20px; }
+.plh-title {
+  font-family: var(--font-display, "Fraunces", Georgia, serif);
+  font-weight: 600; font-size: 22px; line-height: 1.2; letter-spacing: -0.01em;
+  color: var(--primary, #1F6B3C); margin: 4px 0 0;
+}
+.plh-subtitle { font-size: 13.5px; color: var(--text-secondary, #68717A); margin: 2px 0 0; }
+.plh-title:focus, .plh-view-title:focus { outline: none; }
+
+.plh-close {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--text-primary, #2F343A); cursor: pointer;
+}
+.plh-close:hover { background: var(--surface-bg, #F5F8F4); }
+.plh-close:focus-visible { outline: 3px solid rgba(29,107,60,0.45); outline-offset: 0; }
+
+.plh-search { position: relative; padding: 0 16px 12px; border-bottom: 1px solid var(--border-color, #E3E6E3); }
+.plh-search__icon { position: absolute; left: 30px; top: 12px; color: var(--text-secondary, #68717A); pointer-events: none; }
+.plh-search__input {
+  width: 100%; min-height: 44px;
+  padding: 10px 14px 10px 42px;
+  border: 1px solid var(--border-color, #E3E6E3); border-radius: 12px;
+  background: var(--surface-bg, #F5F8F4);
+  font: 16px/1.3 var(--font-body, sans-serif); /* 16px: phones don't zoom the page on focus */
+  color: var(--text-primary, #2F343A);
+  -webkit-appearance: none; appearance: none;
+}
+.plh-search__input::placeholder { color: var(--text-secondary, #68717A); opacity: 1; }
+.plh-search__input:focus { outline: 3px solid rgba(29,107,60,0.25); outline-offset: 0; border-color: var(--primary, #1F6B3C); background: #fff; }
+
+/* ---------- Body: topics, questions, answers ---------- */
+.plh-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 18px; }
+
+.plh-label {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-secondary, #68717A); margin: 4px 4px 10px;
+}
+.plh-list { list-style: none; margin: 0; padding: 0; }
+.plh-list li { margin: 0 0 8px; }
+
+.plh-choice {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px;
+  padding: 11px 12px 11px 14px; text-align: left;
+  border: 1px solid var(--border-color, #E3E6E3); border-radius: 14px;
+  background: #fff; color: var(--text-primary, #2F343A); cursor: pointer;
+  font: inherit; transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.plh-choice:hover { border-color: var(--primary, #1F6B3C); background: var(--surface-bg, #F5F8F4); }
+.plh-choice:focus-visible { outline: 3px solid rgba(29,107,60,0.45); outline-offset: 2px; }
+.plh-choice__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.plh-choice__main { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.plh-choice__sub { font-size: 13px; color: var(--text-secondary, #68717A); margin-top: 2px; }
+.plh-choice__chev { width: 18px; height: 18px; color: var(--primary, #1F6B3C); }
+.plh-choice--topic { min-height: 60px; padding-top: 13px; padding-bottom: 13px; }
+.plh-choice--topic .plh-choice__main { font-size: 16px; color: var(--primary, #1F6B3C); }
+
+.plh-back {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 44px;
+  padding: 0 10px 0 2px; margin: 0 0 2px -2px;
+  border: 0; background: none; cursor: pointer;
+  color: var(--primary, #1F6B3C); font: 600 14.5px/1 var(--font-body, sans-serif);
+}
+.plh-back .plh-icon { width: 18px; height: 18px; }
+.plh-back:hover span { text-decoration: underline; }
+.plh-back:focus-visible { outline: 3px solid rgba(29,107,60,0.45); outline-offset: 0; border-radius: 8px; }
+.plh-back--plain { margin-top: 4px; padding-left: 4px; }
+
+.plh-view-title {
+  font-family: var(--font-display, "Fraunces", Georgia, serif);
+  font-weight: 600; font-size: 19px; line-height: 1.3;
+  color: var(--primary, #1F6B3C); margin: 2px 0 12px;
+}
+.plh-text { font-size: 15px; line-height: 1.6; margin: 0 0 10px; }
+.plh-bullets { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.6; }
+.plh-bullets li { margin: 0 0 4px; }
+
+.plh-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+.plh-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px;
+  border: 1.5px solid var(--primary, #1F6B3C); border-radius: 50px;
+  color: var(--primary, #1F6B3C); font-weight: 600; font-size: 14.5px; text-decoration: none;
+}
+.plh-link:hover { background: var(--light-green, #DDEBDD); }
+.plh-link:focus-visible { outline: 3px solid rgba(29,107,60,0.45); outline-offset: 2px; }
+
+/* ---------- "Still need help?" ---------- */
+.plh-handoff { margin-top: 16px; padding: 14px 14px 12px; border-radius: 14px; background: var(--surface-bg, #F5F8F4); }
+.plh-handoff__title { font-weight: 700; font-size: 15px; margin: 0 0 8px; }
+.plh-handoff__link {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px;
+  border-radius: 50px; background: var(--btn-gradient, linear-gradient(135deg, #2D6B43 0%, #185632 100%));
+  color: #fff; font-weight: 600; font-size: 14.5px; text-decoration: none; text-align: center; overflow-wrap: anywhere;
+}
+.plh-handoff__link:hover { box-shadow: var(--shadow-lift, 0 10px 28px rgba(47,52,58,0.10)); }
+.plh-handoff__link:focus-visible { outline: 3px solid var(--primary, #1F6B3C); outline-offset: 3px; }
+.plh-handoff__note { font-size: 12.5px; color: var(--text-secondary, #68717A); margin: 8px 2px 0; text-align: center; text-wrap: balance; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plh-launcher, .plh-launcher.is-tucked, .plh-choice { transition: none; }
+  .plh-launcher:hover { transform: none; }
+  .plh-panel, .plh-backdrop { animation: none; }
+}

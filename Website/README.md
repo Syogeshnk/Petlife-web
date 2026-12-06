@@ -15,7 +15,9 @@ static host (Netlify, Vercel, Cloudflare Pages, GitHub Pages, S3).
 | `disclaimer.html` | Platform Disclaimer (plain-language liability position) |
 | `css/styles.css` | All styles. Design tokens at the top |
 | `js/config.js` | **Edit this** — Supabase credentials + public contact details |
-| `js/main.js` | Scroll reveals, paw trail, counters, role toggle, nav, FAQ, form submission |
+| `js/main.js` | Scroll reveals, paw trail, counters, role toggle, nav, FAQ, form submission, loads the "Ask us" helper |
+| `js/help-content.js` | **Edit this** for the "Ask us" helper's questions and answers |
+| `js/help.js`, `css/help.css` | The "Ask us" helper itself (button, panel, search) |
 | `petlife/logo.png` | The single authorised brand asset, served from this local path only (see `petlife/README.md`) |
 | `petlife/logo-master.jpg` | Untouched master supplied by the brand owner |
 | `supabase/migrations/` | SQL for the three form tables + private resume bucket |
@@ -82,6 +84,27 @@ Deliberately restrained — nothing loops continuously except one status pulse.
   **"Happy Pet, Happy Life — Petlife"**, which keeps its dash.
 - The tagline appears in the hero (as a script accent under the H1), the page
   `<title>`, the Open Graph title, and the final CTA.
+
+## The "Ask us" helper
+
+A green **Ask us** button sits bottom-right on every page that loads `main.js`. It opens a panel of tap-through topics
+(Pet Parents, Pet Buddies, General), short answers, and a search box that matches the questions by keyword. It's
+scripted: no AI, no outside service, no cookies, no local or session storage. What a visitor types in the search box
+never leaves the page. Every answer ends with "Still need help?" and an email link to `info@petlifeindia.co`.
+Contact is by email only.
+
+- **Editing the answers:** change `js/help-content.js` only. The comment at its top explains the format. Answers are
+  plain text. Links may only point to a page on this site or to a `petlifeindia.co` email address; anything else is
+  left out. An item with a `confirm:` line stays hidden from visitors until that line is deleted. Visitors see an edit
+  within an hour, with no version bump.
+- **Changing how it looks or works** (`help.js`, `help.css`): bump `HELP_VERSION` near the end of `js/main.js`, and the
+  `main.js?v=` on every page that loads it (and in `build_city_pages.py`).
+- **Where it shows:** the 12 pages that load `main.js`. The app hand-off pages (`open-app.html`, `open-profile.html`,
+  `open-forgot-password.html`) don't load it, so the helper never appears there.
+- **Speed:** the three files load only after the page's `load` event, when the browser is idle.
+- **Forms:** the button fades out while a form's Send button is on screen or a form field has focus, and while the
+  phone menu is open.
+- **Try it locally:** from `Website/`, run `python -m http.server 8080` and open <http://localhost:8080>.
 
 ## Making the forms live
 
