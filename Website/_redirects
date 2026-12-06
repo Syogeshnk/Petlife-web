@@ -30,3 +30,8 @@
 # https://petlifeindia.co/forgot-password. A 200 rewrite onto the static "Reset your password" page, which hands over
 # to petlife://forgot-password. Written without ".html" for the same reason as the profile rule above.
 /forgot-password  /open-forgot-password  200
+
+# One app link for every phone (owner 6 Dec 2026): https://petlifeindia.co/app is the "Get the app" page, whose script
+# sends Android to Google Play and iPhone/iPad to the App Store; a computer sees both buttons. Used in the Pet Buddy
+# welcome email and WhatsApp message. A 200 rewrite, written without ".html", like the two rules above.
+/app  /open-app  200

@@ -37,6 +37,7 @@ FILES = [
     "open-forgot-password.html",
     # Account deletion page, the URL given to Google Play (owner prompt 16 Nov 2026).
     "delete-account.html",
+    "open-app.html",
 ]
 # pet-services/ holds the city landing pages. It is a tree rather than named
 # files so a new city is one file drop, with no risk of the page shipping to

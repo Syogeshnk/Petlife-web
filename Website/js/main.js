@@ -284,6 +284,33 @@
       reader.readAsDataURL(file);
     });
 
+  /* ---------- Pet Buddy: the app links the moment they apply (owner 6 Dec 2026) ----------
+     Instead of "we'll get back to you", the form gives way to both store buttons (#buddyJoin), so the applicant
+     can install Petlife and set up their profile straight away. The phone's own store comes first. */
+  const showBuddyJoin = (form, info) => {
+    const panel = document.getElementById("buddyJoin");
+    if (!panel) return false;
+    const title = panel.querySelector("[data-join-title]");
+    const sentLine = panel.querySelector("[data-join-sent]");
+    const stores = panel.querySelector(".join-done__stores");
+    const ios = panel.querySelector('[data-store="ios"]');
+    const ua = navigator.userAgent || "";
+    const onIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    if (onIOS && stores && ios) stores.insertBefore(ios, stores.firstChild);
+    if (title && info.alreadyApplied) title.textContent = "You've already applied. Set up your profile now.";
+    if (sentLine) {
+      const where = info.emailed && info.whatsapp ? "your email and WhatsApp"
+        : info.emailed ? "your email" : info.whatsapp ? "your WhatsApp" : "";
+      sentLine.textContent = where ? "We've also sent these links to " + where + "." : "";
+      sentLine.hidden = !where;
+    }
+    form.hidden = true;
+    panel.hidden = false;
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "center" });
+    return true;
+  };
+
   const wireForm = (form, formKind) => {
     if (!form) return;
     const submit = form.querySelector('button[type="submit"]');
@@ -383,6 +410,10 @@
         }
 
         const data = await res.json().catch(() => ({}));
+        // Someone who already applied with this email still gets the app links, not a dead end.
+        if (formKind === "buddy" && res.status === 409 && data.already_applied && showBuddyJoin(form, { alreadyApplied: true })) {
+          return;
+        }
         if (!res.ok) {
           const err = new Error(data.error || "Request failed");
           // Our function always answers with {error} copy written for users. A body
@@ -395,6 +426,7 @@
         form.reset();
         resetFileDrop();
         updateWordCount();
+        if (formKind === "buddy" && showBuddyJoin(form, { emailed: !!data.emailed, whatsapp: !!data.whatsapp })) return;
         showStatus(
           form,
           formKind === "contact"
