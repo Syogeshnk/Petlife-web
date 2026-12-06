@@ -1,12 +1,17 @@
 // Petlife website form handler.
 // Validates a public form submission, stores it, then emails the team.
+// A Pet Buddy application also gets the app links straight back (owner 6 Dec 2026): an email to the
+// applicant from hr@petlifeindia.co and, once the template and its secrets exist, a WhatsApp message.
 //
 // Deploy:  supabase functions deploy submit-form --no-verify-jwt
 // Secrets: supabase secrets set RESEND_API_KEY=... NOTIFY_FROM="Petlife <website@petlifeindia.co>"
+//          WhatsApp (optional; nothing is sent without them): WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID
+//          (and WHATSAPP_BUDDY_TEMPLATE / WHATSAPP_BUDDY_TEMPLATE_LANG if the template is not pet_buddy_app_links / en)
 //
 // The service-role key is injected automatically by the Edge runtime.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { sendBuddyWhatsApp, sendResendEmail, welcomeEmail } from "../_shared/buddyOnboarding.ts";
 
 const CONTACT_INBOX = "info@petlifeindia.co";
 const HR_INBOX = "hr@petlifeindia.co";
@@ -280,8 +285,9 @@ Deno.serve(async (req) => {
 
     if (error) {
       if (isDuplicate(error)) {
+        // already_applied: the page still shows the app links, so they can join now either way.
         return json(
-          { error: "This email address has already applied as a Pet Buddy. We'll be in touch about that application — write to info@petlifeindia.co if you need to change anything." },
+          { error: "This email address has already applied as a Pet Buddy. You can set up your profile in the Petlife app straight away.", already_applied: true },
           409, origin,
         );
       }
@@ -289,18 +295,36 @@ Deno.serve(async (req) => {
       return json({ error: "We couldn't save that. Please try again." }, 500, origin);
     }
 
-    const sent = await sendEmail(
-      HR_INBOX,
-      `New Pet Buddy application — ${SERVICE_LABELS[service]} in ${location}`,
-      row("Name", name) + row("Service", SERVICE_LABELS[service]) + row("Phone", phone) +
-        row("Email", email) + row("Location", location) +
-        row("Experience", experience === 10 ? "10+ years" : `${experience} year(s)`) +
-        row("Note", note),
-      email,
-    );
+    // The team's notification, the applicant's welcome email and the WhatsApp message go out together.
+    const welcome = welcomeEmail({ name, service });
+    const [sent, welcomed, whatsapp] = await Promise.all([
+      sendEmail(
+        HR_INBOX,
+        `New Pet Buddy application — ${SERVICE_LABELS[service]} in ${location}`,
+        row("Name", name) + row("Service", SERVICE_LABELS[service]) + row("Phone", phone) +
+          row("Email", email) + row("Location", location) +
+          row("Experience", experience === 10 ? "10+ years" : `${experience} year(s)`) +
+          row("Note", note),
+        email,
+      ),
+      sendResendEmail({ to: email, subject: welcome.subject, html: welcome.html, text: welcome.text }),
+      sendBuddyWhatsApp(phone, name),
+    ]);
     if (sent) await supabase.from("website_buddy_applications").update({ email_sent: true }).eq("id", data.id);
+    // A separate update: these columns come from 20261206000000_buddy_onboarding.sql, and if that has not been run
+    // yet this one fails on its own without losing email_sent above.
+    const now = new Date().toISOString();
+    const { error: trackError } = await supabase
+      .from("website_buddy_applications")
+      .update({
+        welcome_email_sent_at: welcomed.ok ? now : null,
+        whatsapp_sent_at: whatsapp.ok ? now : null,
+        whatsapp_error: whatsapp.ok ? null : whatsapp.error,
+      })
+      .eq("id", data.id);
+    if (trackError) console.error("buddy onboarding columns not saved", trackError.code);
 
-    return json({ ok: true }, 200, origin);
+    return json({ ok: true, emailed: welcomed.ok, whatsapp: whatsapp.ok }, 200, origin);
   }
 
   // -------------------------------------------------------------- career ---
