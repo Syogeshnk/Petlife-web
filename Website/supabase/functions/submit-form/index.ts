@@ -1,12 +1,14 @@
 // Petlife website form handler.
 // Validates a public form submission, stores it, then emails the team.
 // A Pet Buddy application also gets the app links straight back (owner 6 Dec 2026): an email to the
-// applicant from hr@petlifeindia.co and, once the template and its secrets exist, a WhatsApp message.
+// applicant from hr@petlifeindia.co and, only when automatic WhatsApp is switched on, a WhatsApp message.
 //
 // Deploy:  supabase functions deploy submit-form --no-verify-jwt
 // Secrets: supabase secrets set RESEND_API_KEY=... NOTIFY_FROM="Petlife <website@petlifeindia.co>"
-//          WhatsApp (optional; nothing is sent without them): WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID
-//          (and WHATSAPP_BUDDY_TEMPLATE / WHATSAPP_BUDDY_TEMPLATE_LANG if the template is not pet_buddy_app_links / en)
+//          WhatsApp (optional): WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID (+ WHATSAPP_BUDDY_TEMPLATE /
+//          WHATSAPP_BUDDY_TEMPLATE_LANG). Owner 6 Dec 2026: the admin page sends WhatsApp, each paid message confirmed
+//          there, and needs those secrets. So that they do not also make every new application send one, the
+//          automatic message here needs WHATSAPP_BUDDY_AUTO=on as well.
 //
 // The service-role key is injected automatically by the Edge runtime.
 
@@ -303,8 +305,10 @@ Deno.serve(async (req) => {
       return json({ error: "We couldn't save that. Please try again." }, 500, origin);
     }
 
-    // The team's notification, the applicant's welcome email and the WhatsApp message go out together.
+    // The team's notification, the applicant's welcome email and (when switched on) the WhatsApp message go out
+    // together. Automatic WhatsApp is off unless WHATSAPP_BUDDY_AUTO=on (owner 6 Dec 2026: sent from the admin page).
     const welcome = welcomeEmail({ name, service });
+    const autoWhatsApp = Deno.env.get("WHATSAPP_BUDDY_AUTO") === "on";
     const [sent, welcomed, whatsapp] = await Promise.all([
       sendEmail(
         HR_INBOX,
@@ -316,7 +320,7 @@ Deno.serve(async (req) => {
         email,
       ),
       sendResendEmail({ to: email, subject: welcome.subject, html: welcome.html, text: welcome.text }),
-      sendBuddyWhatsApp(phone, name),
+      autoWhatsApp ? sendBuddyWhatsApp(phone, name) : Promise.resolve(null),
     ]);
     if (sent) await supabase.from("website_buddy_applications").update({ email_sent: true }).eq("id", data.id);
     // A separate update: these columns come from 20261206000000_buddy_onboarding.sql, and if that has not been run
@@ -326,13 +330,14 @@ Deno.serve(async (req) => {
       .from("website_buddy_applications")
       .update({
         welcome_email_sent_at: welcomed.ok ? now : null,
-        whatsapp_sent_at: whatsapp.ok ? now : null,
-        whatsapp_error: whatsapp.ok ? null : whatsapp.error,
+        // Not tried (automatic off): both stay null, and the admin page shows "Not sent".
+        whatsapp_sent_at: whatsapp?.ok ? now : null,
+        whatsapp_error: whatsapp && !whatsapp.ok ? whatsapp.error : null,
       })
       .eq("id", data.id);
     if (trackError) console.error("buddy onboarding columns not saved", trackError.code);
 
-    return json({ ok: true, emailed: welcomed.ok, whatsapp: whatsapp.ok }, 200, origin);
+    return json({ ok: true, emailed: welcomed.ok, whatsapp: whatsapp?.ok === true }, 200, origin);
   }
 
   // -------------------------------------------------------------- career ---
