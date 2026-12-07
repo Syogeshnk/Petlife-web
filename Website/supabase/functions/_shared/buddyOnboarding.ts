@@ -180,10 +180,22 @@ export async function sendResendBatch(
 }
 
 /**
- * The WhatsApp message with the app link: template `pet_buddy_app_links` (one body parameter, the first name;
- * a static "Get the app" button to https://petlifeindia.co/app). Business-started WhatsApp messages must use a
- * template Meta has approved, so until the owner creates it and sets WHATSAPP_ACCESS_TOKEN and
- * WHATSAPP_PHONE_NUMBER_ID on this project, this returns not_configured and sends nothing.
+ * The approved template the Pet Buddy message uses. The owner named it on 6 Dec 2026: WHATSAPP_BUDDY_TEMPLATE =
+ * pet_buddy_get_app (the default here too; it was pet_buddy_app_links before). The language must be the one the
+ * template was approved in, or Meta answers 132001.
+ */
+export function buddyTemplate(): { name: string; language: string } {
+  return {
+    name: Deno.env.get("WHATSAPP_BUDDY_TEMPLATE") ?? "pet_buddy_get_app",
+    language: Deno.env.get("WHATSAPP_BUDDY_TEMPLATE_LANG") ?? "en",
+  };
+}
+
+/**
+ * The WhatsApp message with the app link: the template from buddyTemplate(), sent with ONE body parameter, the
+ * first name ({{1}}); a template with a different number of variables is refused by Meta (132000). Business-started
+ * WhatsApp messages must use a template Meta has approved, and until WHATSAPP_ACCESS_TOKEN and
+ * WHATSAPP_PHONE_NUMBER_ID are set on this project this returns not_configured and sends nothing.
  * Meta answering 200 means accepted, not delivered.
  */
 export async function sendBuddyWhatsApp(phone10: string, name: string): Promise<SendResult> {
@@ -192,8 +204,7 @@ export async function sendBuddyWhatsApp(phone10: string, name: string): Promise<
   if (!token || !phoneNumberId) return { ok: false, error: "not_configured" };
   if (!/^[6-9][0-9]{9}$/.test(phone10)) return { ok: false, error: "not_a_mobile_number" };
 
-  const template = Deno.env.get("WHATSAPP_BUDDY_TEMPLATE") ?? "pet_buddy_app_links";
-  const language = Deno.env.get("WHATSAPP_BUDDY_TEMPLATE_LANG") ?? "en";
+  const { name: template, language } = buddyTemplate();
   try {
     const res = await fetch(`https://graph.facebook.com/v23.0/${phoneNumberId}/messages`, {
       method: "POST",

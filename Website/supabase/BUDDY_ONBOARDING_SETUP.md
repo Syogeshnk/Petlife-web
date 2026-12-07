@@ -6,7 +6,7 @@ What this adds:
   buttons, so the applicant can join straight away. `https://petlifeindia.co/app` is one link for every phone:
   Android goes to Google Play, iPhone and iPad go to the App Store, and a computer sees both buttons.
 - **submit-form:** each new applicant is emailed the app links from hr@petlifeindia.co. (It can also send a WhatsApp
-  message, but that is switched off: see step 3.)
+  message automatically: see step 3c.)
 - **buddy-applications:** a new function for the admin panel's **Website applications** page. It lists the
   applications and emails the onboarding message to the ones you tick. It only answers callers whose app sign-in
   belongs to an admin with a fresh emailed code. It checks that with the app's Production project on every call.
@@ -36,46 +36,46 @@ Both functions use the `RESEND_API_KEY` that is already set. Resend's free plan 
 counted per UTC day (it resets at 5:30 am IST). Each application now uses two of them: the notice to HR and the
 welcome email. The admin page shows how many went out today and warns before a send that would pass 100.
 
-## 3. WhatsApp: OFF for now (owner decision, 6 Dec 2026)
+## 3. WhatsApp from the admin page (owner, 6 Dec 2026 evening)
 
-**Skip this step.** Meta charges for every template message, and there are no paid services for now. Without the two
-secrets below, submit-form sends no WhatsApp message and costs nothing. The admin page's per-row **WhatsApp** link
-(free, sent from your own WhatsApp) is the way to message applicants.
+The morning decision was no WhatsApp at all, because Meta charges for every template message. In the evening the owner
+asked for a **Send WhatsApp** button per applicant and **Send WhatsApp to selected** (up to 50) on the admin page. Each
+send is confirmed first, with the count, and the page asks "Already sent on <date>. Send again?" before a repeat.
 
-The rest of this section is kept for the day automatic messages are wanted.
+**a. The table for the send log (once).** In the website project open **SQL Editor**, paste
+`migrations/20261206010000_buddy_whatsapp_log.sql` and run it. It is safe to run twice. buddy-applications refuses to
+send until this table exists, because every attempt is recorded there first: who sent it, when, and Meta's answer.
 
-WhatsApp only lets a business start a conversation with a template Meta has approved. In WhatsApp Manager, create:
-
-| Field | Value |
-|---|---|
-| Name | `pet_buddy_app_links` |
-| Category | Utility |
-| Language | English (`en`) |
-| Body | `Hi {{1}}, thank you for applying to be a Pet Buddy on Petlife! Download the Petlife app to set up your profile: choose Pet Buddy, add your services and prices, and verify your ID.` |
-| Sample for {{1}} | `Priya` |
-| Button | Visit website, text `Get the app`, static URL `https://petlifeindia.co/app` |
-
-Meta may move it to the Marketing category. It still works, just at the marketing price. The form now asks
-applicants to agree to messages by email and WhatsApp.
-
-Once it is **Approved**, set two secrets on the website project. Use the same phone number ID and permanent token as
-the app's WhatsApp sender:
+**b. The template and secrets.** The template is `pet_buddy_get_app` (owner, 6 Dec 2026). The code sends it with
+exactly **one** body variable, `{{1}}` = the applicant's first name. If the approved template has no variable, or more
+than one, Meta refuses every send with code 132000. Set these on the website project, with the same phone number ID and
+permanent token as the app's WhatsApp sender:
 
 ```powershell
 npx.cmd supabase secrets set --project-ref fazxqwlaxrahqpojousl WHATSAPP_PHONE_NUMBER_ID=<phone number id>
 npx.cmd supabase secrets set --project-ref fazxqwlaxrahqpojousl WHATSAPP_ACCESS_TOKEN=<token>
+npx.cmd supabase secrets set --project-ref fazxqwlaxrahqpojousl WHATSAPP_BUDDY_TEMPLATE=pet_buddy_get_app
+npx.cmd supabase secrets set --project-ref fazxqwlaxrahqpojousl WHATSAPP_BUDDY_TEMPLATE_LANG=<the template's language code>
 ```
 
-If the template gets a different name or language, also set `WHATSAPP_BUDDY_TEMPLATE` or
-`WHATSAPP_BUDDY_TEMPLATE_LANG`. The admin page shows "WhatsApp failed" with Meta's error code if a send is refused.
-Code 132001 means the template name or language doesn't match.
+The language must be the exact code the template was approved in (`en`, `en_US`, …). A mismatch is code 132001.
 
-Until then, every row on the admin page has a **WhatsApp** link. It opens a chat in your own WhatsApp with the app
-link already typed in.
+**c. Automatic messages from the form.** submit-form sends the same template to every new applicant whenever the two
+secrets above exist. To keep sends to the admin page only, deploy submit-form from the commit that adds the
+`WHATSAPP_BUDDY_AUTO` switch: with that commit, the form sends WhatsApp only if `WHATSAPP_BUDDY_AUTO=on` is also set.
+
+**What the admin page shows:** a WhatsApp status per applicant ("Sent <date time>", "Failed: <reason>" or "Not sent"),
+whether the applicant agreed on the form (the WhatsApp line went live at 5:35 pm IST on 6 Dec 2026; applications from
+5:45 pm IST count as agreed, earlier ones show "No WhatsApp consent recorded"), and "WhatsApp sent today: N" from
+midnight IST.
+
+The per-row **WhatsApp** link stays: it opens a chat in your own WhatsApp with the app link typed in, at no cost.
 
 ## 4. Check
 
 1. Send the form once from petlifeindia.co with your own email and number. You should see the store buttons, get the
-   welcome email from hr@petlifeindia.co (and the WhatsApp message, if step 3 is done), and HR should get the usual
-   notice.
+   welcome email from hr@petlifeindia.co, and HR should get the usual notice. A WhatsApp message comes too only if
+   automatic messages are on (step 3c).
 2. Open the admin panel → Onboarding → **Website applications**. The test row should show "Welcome email".
+3. With step 3 done: tick your own test row, press **Send WhatsApp to selected**, confirm, and check the message
+   arrives. The row then shows "Sent <date time>", and "WhatsApp sent today" goes up by one.

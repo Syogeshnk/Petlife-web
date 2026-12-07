@@ -10,19 +10,32 @@
 // Actions (POST { action, params }):
 //   list → { rows, sender, whatsapp_configured, emails_today }       any admin role
 //        emails_today: what this project has sent since Resend's day began (00:00 UTC), against the free plan's 100.
+//        Also (owner 6 Dec 2026, evening): whatsapp_log (the latest attempts), whatsapp_today, whatsapp_template and
+//        whatsapp_consent_since. Each is null when it could not be read (e.g. the WhatsApp table is not created yet).
 //   send { ids[1..50], subject, body } → { sent, error, skipped }   onboarder, ops_admin, super_admin
 //        {first_name}, {name} and {service} in the subject or body are filled per applicant; one Resend batch.
+//   send_whatsapp { ids[1..50], resend? } → { sent, failed, results, already_sent, skipped, stopped, not_attempted }
+//        onboarder, ops_admin, super_admin. The approved template (_shared/buddyOnboarding.ts buddyTemplate), one
+//        message per applicant, one after another. Applicants already sent it are skipped unless resend is true (the
+//        panel asks "Already sent on <date>. Send again?" first). Every attempt is a row in website_buddy_whatsapp,
+//        written BEFORE the call to Meta; no row, no send. A send that fails for a reason every other one would share
+//        (not set up, bad token, wrong template) stops the rest, which come back in not_attempted.
 //
 // Deploy:  supabase functions deploy buddy-applications --no-verify-jwt --project-ref fazxqwlaxrahqpojousl
 //          (--no-verify-jwt because the caller's token is from the app's project, not this one; step 1 checks it)
 // Secrets: RESEND_API_KEY (already set for submit-form). Optional: APPLICANT_FROM (default Petlife India <hr@…>).
-// Tables:  website_buddy_applications + website_buddy_emails (20261206000000_buddy_onboarding.sql).
+//          WhatsApp: WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_BUDDY_TEMPLATE (pet_buddy_get_app),
+//          WHATSAPP_BUDDY_TEMPLATE_LANG (default en).
+// Tables:  website_buddy_applications + website_buddy_emails (20261206000000_buddy_onboarding.sql),
+//          website_buddy_whatsapp (20261206010000_buddy_whatsapp_log.sql).
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
   APPLICANT_FROM_DEFAULT,
+  buddyTemplate,
   fillPlaceholders,
   isEmail,
+  sendBuddyWhatsApp,
   sendResendBatch,
   textToEmailHtml,
 } from "../_shared/buddyOnboarding.ts";
@@ -130,6 +143,50 @@ async function emailsToday(db: any) {
   };
 }
 
+/**
+ * WhatsApp consent: the form has no consent field. Since commit b003c0f the Pet Buddy form says "By applying you agree
+ * that we can send you the app links and updates about your application by email and WhatsApp". It went live with the
+ * push at 17:35 IST on 6 Dec 2026, so applications from 17:45 IST (12:15 UTC; ten minutes for the deploy and open
+ * pages) were sent with that line on the page. This time is inferred from the push, not recorded per applicant.
+ */
+const WHATSAPP_CONSENT_SINCE = "2026-12-06T12:15:00.000Z";
+
+/** Errors every later send would share: stop instead of logging the same refusal 50 times. */
+const WHATSAPP_STOP_ERRORS = ["not_configured", "graph_190", "graph_132001", "graph_132000"];
+
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+/** The start of today in India (00:00 IST) as an ISO time. */
+function istMidnight(now = Date.now()): string {
+  const ist = new Date(now + IST_OFFSET_MS);
+  ist.setUTCHours(0, 0, 0, 0);
+  return new Date(ist.getTime() - IST_OFFSET_MS).toISOString();
+}
+
+type AppRow = { id: string; created_at: string; whatsapp_sent_at: string | null };
+
+/**
+ * WhatsApp messages Meta accepted today (since 00:00 IST): from this page (website_buddy_whatsapp) and automatic ones
+ * from submit-form (an application of today whose whatsapp_sent_at is within 10 minutes of when it came in). Each part
+ * is null when it could not be read.
+ */
+// deno-lint-ignore no-explicit-any
+async function whatsappToday(db: any, rows: AppRow[]) {
+  const since = istMidnight();
+  const count = async (ok: boolean): Promise<number | null> => {
+    const { count, error } = await db.from("website_buddy_whatsapp").select("id", { count: "exact", head: true })
+      .eq("ok", ok).gte("created_at", since);
+    if (error) console.error("whatsapp count failed", error.code);
+    return error ? null : count ?? 0;
+  };
+  const [page, refused] = await Promise.all([count(true), count(false)]);
+  const automatic = rows.filter((r) =>
+    r.created_at >= since && r.whatsapp_sent_at &&
+    Date.parse(r.whatsapp_sent_at) - Date.parse(r.created_at) < 10 * 60 * 1000
+  ).length;
+  return { since, page, automatic, refused, total: (page ?? 0) + automatic, complete: page !== null };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
@@ -163,13 +220,114 @@ Deno.serve(async (req) => {
       console.error("list failed", error.code);
       return reply(500, { ok: false, error: error.code === "42703" ? "needs_migration" : "list_failed" }, origin);
     }
+    const rows = (data ?? []) as unknown as AppRow[];
+    // The latest attempts from this page, for "last sent by" on each row. Soft: before the 6 Dec evening SQL the
+    // table does not exist, and the list still loads (whatsapp_log null).
+    const log = await db
+      .from("website_buddy_whatsapp")
+      .select("application_id, created_at, sent_by, ok, error, resend")
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    if (log.error) console.error("whatsapp log read failed", log.error.code);
+    const [emails, whatsapp] = await Promise.all([
+      emailsToday(db),
+      log.error ? Promise.resolve(null) : whatsappToday(db, rows),
+    ]);
     return reply(200, {
       ok: true,
       data: {
-        rows: data ?? [],
+        rows,
         sender: Deno.env.get("APPLICANT_FROM") ?? APPLICANT_FROM_DEFAULT,
         whatsapp_configured: !!(Deno.env.get("WHATSAPP_ACCESS_TOKEN") && Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")),
-        emails_today: await emailsToday(db),
+        emails_today: emails,
+        whatsapp_log: log.error ? null : log.data ?? [],
+        whatsapp_today: whatsapp,
+        whatsapp_template: buddyTemplate(),
+        whatsapp_consent_since: WHATSAPP_CONSENT_SINCE,
+      },
+    }, origin);
+  }
+
+  if (action === "send_whatsapp") {
+    if (!SEND_ROLES.includes(caller.role)) return reply(403, { ok: false, error: "insufficient_role" }, origin);
+
+    const ids = Array.isArray(params.ids) ? [...new Set(params.ids.map(String))] : [];
+    const resend = params.resend === true;
+    if (ids.length === 0) return reply(400, { ok: false, error: "no_recipients" }, origin);
+    if (ids.length > MAX_PER_SEND) return reply(400, { ok: false, error: "too_many_recipients" }, origin);
+    if (!ids.every((id) => UUID.test(id))) return reply(400, { ok: false, error: "invalid_ids" }, origin);
+
+    // No record, no send: the attempt log must exist before anything goes to Meta (each message costs money).
+    const probe = await db.from("website_buddy_whatsapp").select("id", { count: "exact", head: true }).limit(1);
+    if (probe.error) {
+      console.error("whatsapp log unavailable", probe.error.code);
+      return reply(500, { ok: false, error: "needs_whatsapp_table" }, origin);
+    }
+
+    const { data: apps, error } = await db
+      .from("website_buddy_applications")
+      .select("id, name, phone, whatsapp_sent_at")
+      .in("id", ids);
+    if (error) {
+      console.error("whatsapp lookup failed", error.code);
+      return reply(500, { ok: false, error: error.code === "42703" ? "needs_migration" : "lookup_failed" }, origin);
+    }
+    // In the order the operator picked them, so a stop leaves the later picks unsent.
+    const found = ((apps ?? []) as Array<{ id: string; name: string | null; phone: string | null; whatsapp_sent_at: string | null }>)
+      .sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id));
+    const foundIds = new Set(found.map((a) => a.id));
+    const alreadySent = found.filter((a) => a.whatsapp_sent_at).map((a) => a.id);
+    const targets = resend ? found : found.filter((a) => !a.whatsapp_sent_at);
+    const template = buddyTemplate();
+
+    const results: Array<{ id: string; ok: boolean; error: string | null }> = [];
+    let stopped: string | null = null;
+    for (const a of targets) {
+      if (stopped) break;
+      // The record first, as "sending"; updated with Meta's answer below.
+      const { data: logRow, error: logError } = await db.from("website_buddy_whatsapp").insert({
+        application_id: a.id,
+        template: template.name.slice(0, 100),
+        language: template.language.slice(0, 20),
+        sent_by: caller.email,
+        ok: false,
+        error: "sending",
+        resend: !!a.whatsapp_sent_at,
+      }).select("id").single();
+      if (logError || !logRow) {
+        console.error("whatsapp log not saved", logError?.code);
+        results.push({ id: a.id, ok: false, error: "log_failed" });
+        continue;
+      }
+
+      const sent = await sendBuddyWhatsApp(String(a.phone ?? ""), String(a.name ?? ""));
+      const err = sent.ok ? null : sent.error.slice(0, 120);
+      const { error: doneError } = await db.from("website_buddy_whatsapp")
+        .update({ ok: sent.ok, error: err, wa_message_id: sent.ok ? (sent.id ?? null) : null })
+        .eq("id", logRow.id);
+      if (doneError) console.error("whatsapp log not updated", doneError.code);
+      // A failed resend keeps the earlier sent time; the error says the last try failed.
+      const { error: rowError } = await db.from("website_buddy_applications")
+        .update(sent.ok ? { whatsapp_sent_at: new Date().toISOString(), whatsapp_error: null } : { whatsapp_error: err })
+        .eq("id", a.id);
+      if (rowError) console.error("whatsapp status not saved", rowError.code);
+
+      results.push({ id: a.id, ok: sent.ok, error: err });
+      if (err && WHATSAPP_STOP_ERRORS.includes(err)) stopped = err;
+    }
+
+    const attempted = new Set(results.map((r) => r.id));
+    return reply(200, {
+      ok: true,
+      data: {
+        sent: results.filter((r) => r.ok).length,
+        failed: results.filter((r) => !r.ok).length,
+        results,
+        already_sent: resend ? [] : alreadySent,
+        skipped: ids.filter((id) => !foundIds.has(id)),
+        stopped,
+        not_attempted: targets.filter((a) => !attempted.has(a.id)).map((a) => a.id),
+        template,
       },
     }, origin);
   }
