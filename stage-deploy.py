@@ -46,7 +46,11 @@ FILES = [
 # git but silently 404ing in production because this list was not updated.
 # .well-known/ holds assetlinks.json (Android App Links for co.petlife.app). It must reach dist or the
 # links open in the browser instead of the app.
-TREES = ["css", "js", "pet-services", ".well-known"]
+# outreach/ holds the banners of the Petlife WhatsApp templates (owner 8 Dec 2026). No page links to them:
+# Meta downloads one from https://petlifeindia.co/outreach/<name>.jpg each time the app's outreach function
+# sends a template, so a missing file fails every send. A changed banner gets a new file name, because Meta
+# and phones cache an image by its URL; keep the old file until no send uses it.
+TREES = ["css", "js", "pet-services", ".well-known", "outreach"]
 # petlife/ is copied selectively: the served artwork only. The masters are the
 # source of record (1.5 MB) and have no business being downloaded by visitors.
 # Anything referenced from the HTML must be listed here or it 404s in production.
