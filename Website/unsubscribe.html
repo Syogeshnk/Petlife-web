@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unsubscribe | Petlife India</title>
+  <!-- Served for https://petlifeindia.co/unsubscribe (owner 8 Dec 2026): the link at the foot of a Petlife outreach
+       email, ?p=<project>#t=<one-time token>. Opening the page changes nothing (mail scanners open links); the person
+       presses the button, and js/unsubscribe.js posts the token to that project's outreach-unsubscribe function
+       (app repo, migration 0430). The token stays in the #fragment, so it never reaches this site or its logs. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#1F6B3C">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/petlife/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/petlife/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <script src="/js/unsubscribe.js?v=20261208" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css?v=20261206">
+</head>
+<body>
+  <header class="nav is-solid" id="nav">
+    <div class="nav__inner">
+      <a href="/" class="nav__logo" aria-label="Petlife home">
+        <img src="/petlife/logo.png" alt="" width="42" height="42">
+        <span class="nav__logo-text">Petlife</span>
+      </a>
+    </div>
+  </header>
+  <main>
+    <section class="page-hero">
+      <!-- Same decorative layer as the home hero, so every page header shares its greens. -->
+      <div class="deco" aria-hidden="true">
+        <span class="deco__wash"></span>
+        <span class="deco__blob deco__blob--4"></span>
+        <span class="deco__blob deco__blob--3"></span>
+        <span class="deco__blob deco__blob--5"></span>
+        <span class="deco__blob deco__blob--6"></span>
+        <span class="deco__blob deco__blob--1"></span>
+        <span class="deco__blob deco__blob--2"></span>
+        <span class="deco__dots deco__dots--1"></span>
+        <span class="deco__dots deco__dots--2"></span>
+      </div>
+      <svg class="deco__wave" viewBox="0 0 1440 190" preserveAspectRatio="none" fill="currentColor" aria-hidden="true"><path d="M0 96c140-46 286-64 430-40 132 22 244 74 380 82 148 9 292-33 428-79 76-26 148-46 202-53v184H0Z"/></svg>
+      <div class="container container--mid">
+        <p class="eyebrow">Petlife emails</p>
+        <h1 class="page-hero__title">Stop hearing <em>from us</em>.</h1>
+        <p class="page-hero__sub page-hero__sub--wide" id="unsubIntro">
+          Press Unsubscribe and Petlife will not contact your business again, by email or WhatsApp. The details we
+          found about it are deleted from our list.
+        </p>
+        <div class="page-hero__ctas">
+          <button type="button" class="btn btn--primary" id="unsubButton" disabled>Unsubscribe</button>
+        </div>
+        <p class="form-card__status" id="unsubStatus" role="status" aria-live="polite"></p>
+        <p class="page-hero__sub page-hero__sub--wide page-hero__sub--below" id="unsubTest" hidden>
+          This is a link from Petlife&rsquo;s test system.
+        </p>
+        <noscript>
+          <p class="page-hero__sub page-hero__sub--wide page-hero__sub--below">
+            This page needs JavaScript to unsubscribe. Instead, write to
+            <a href="mailto:hello@petlifeindia.co?subject=unsubscribe">hello@petlifeindia.co</a> with the subject
+            &ldquo;unsubscribe&rdquo; and we will remove you.
+          </p>
+        </noscript>
+        <p class="page-hero__sub page-hero__sub--wide page-hero__sub--below">
+          Questions? Write to <a href="mailto:hello@petlifeindia.co">hello@petlifeindia.co</a>.
+        </p>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="container">
+      <div class="footer__bottom">
+        <p>&copy; 2026 Petlife India. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
